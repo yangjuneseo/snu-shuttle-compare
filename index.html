@@ -56,7 +56,7 @@ h1{font-size:clamp(24px,3vw,36px);max-width:26em}.lede{color:var(--mute);max-wid
 input[type=range]{flex:1 1 200px;accent-color:var(--red);min-height:44px}.clock{font:600 24px "Source Serif 4",serif;min-width:5ch}
 .lane{display:grid;grid-template-columns:minmax(110px,150px) 1fr;gap:12px;align-items:center;margin-top:10px}
 .lane .who{font-weight:600}.lane .who small{display:block;font-weight:400;color:var(--mute);font-size:13px}
-.road{height:128px}.note{font-size:13px;color:var(--mute)}
+.stage{position:relative;width:100%;border:1px solid var(--rule);background:#f4f1ea}.note{font-size:13px;color:var(--mute)}
 #hr{height:230px}#rk{height:280px}.mir{height:290px}.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:28px;margin-top:14px}
 h2.s{font-size:22px}.leg{display:flex;flex-wrap:wrap;gap:16px;font-size:13px;color:var(--mute);margin-top:8px}.leg i{display:inline-block;width:14px;height:10px;vertical-align:middle;margin-right:6px}
 @media (max-width:820px){.lane{grid-template-columns:1fr}.side .how{display:none}.side .brand{display:none}}
@@ -81,9 +81,8 @@ h2.s{font-size:22px}.leg{display:flex;flex-wrap:wrap;gap:16px;font-size:13px;col
 <div class="ctl"><button id="play">▶ 재생</button><span class="clock" id="clock">07:00</span>
 <input id="tm" type="range" min="0" max="840" step="0.25" value="105" aria-label="시각">
 <select id="spd" aria-label="재생 속도"><option value="12">보통</option><option value="30">빠르게</option><option value="4">느리게</option></select></div>
-<div class="lane"><div class="who">현행<small id="cnt0"></small></div><div class="fig road"><svg id="r0" role="img" aria-label="현행 시간표의 버스 움직임"></svg></div></div>
-<div class="lane"><div class="who" style="color:var(--red)"><span id="oname"></span><small id="cnt1"></small></div><div class="fig road"><svg id="r1" role="img" aria-label="선택한 모형의 버스 움직임"></svg></div></div>
-<p class="note">위 차선 = 역 → 행정관, 아래 차선 = 행정관 → 역. 버스 안 숫자 = 탑승 인원, 속이 빈 버스 = 빈 차 회송, 정류장 옆 숫자 = 그 시각 대기 인원. 재생은 수요 가정과 무관하게 기준 수요로 표시.</p>
+<div class="stage" id="stage"><svg id="sv" role="img" aria-label="개략 지도 위 버스 움직임, 왼쪽 현행 오른쪽 선택한 모형" style="display:block;width:100%;height:100%"></svg></div>
+<p class="note">왼쪽 = 현행, 오른쪽 = 선택한 모형. 버스 위 숫자 = 탑승 인원, 속 빈 버스 = 빈 차 회송, 말풍선 = 정류장 대기 인원. 버스는 출발 후 12분간 이동, 이후 8분은 도착 정류장에 정차로 표시. 개략 지도(정류장 위치는 카카오맵 좌표, 경로는 관악로를 따라 근사). 재생은 기준 수요로 표시.</p>
 </section>
 <section class="band">
 <h2 class="s"><span class="step">2</span>현행 대비 변화</h2>
@@ -150,16 +149,71 @@ function tiles(){const c=pf.Current[g],o=pf[opt][g],rc=fx.Current.runs,ro=fx[opt
  const d=rc-ro,gl=g?`수요 +${g}%에서 `:'';
  $('h1').textContent=`${nm(opt)}: ${d>0?'운행 '+d+'회 감소':d<0?'운행 '+(-d)+'회 증가':'운행 수 동일(327회)'}, ${gl}하루 실패 위험 ${pct(c.risk)} → ${pct(o.risk)}`;
  const v=$('verdict');v.hidden=!REC[opt];v.textContent=REC[opt]||'';
- $('def').textContent=M.find(m=>m[0]==opt)[3];$('oname').textContent=nm(opt)}
-function road(svg,P,col,cnt){const W=svg.clientWidth,H=svg.clientHeight;if(!W)return;const pad=Math.max(84,W*.12),x0=pad,x1=W-pad,yS=H*.34,yA=H*.72,i=Math.min(280,Math.floor(t/3));let s='';
- s+=`<line x1="${x0}" x2="${x1}" y1="${yS}" y2="${yS}" stroke="var(--rule)" stroke-width="2"/><line x1="${x0}" x2="${x1}" y1="${yA}" y2="${yA}" stroke="var(--rule)" stroke-width="2"/>`;
- const qS=Math.round(P.q.S[i]),qA=Math.round(P.q.A[i]),qb=q=>Math.min(pad-34,q/4);
- s+=`<text x="${x0-26}" y="${H*.5}" font-size="13" text-anchor="end" fill="var(--ink)" font-weight="600">역</text><text x="${x0-26}" y="${H*.5+17}" font-size="13" text-anchor="end" fill="${col}" font-weight="600">${qS}명</text><rect x="${x0-26-qb(qS)}" y="${H*.5+24}" width="${qb(qS)}" height="6" fill="${col}"/>`;
- s+=`<text x="${x1+26}" y="${H*.5}" font-size="13" fill="var(--ink)" font-weight="600">행정관</text><text x="${x1+26}" y="${H*.5+17}" font-size="13" fill="${col}" font-weight="600">${qA}명</text><rect x="${x1+26}" y="${H*.5+24}" width="${qb(qA)}" height="6" fill="${col}"/>`;
- let n=0,mv=0;for(const [v,o,m,b] of P.trips){if(m<=t)n++;if(m<=t&&t<m+20){mv++;const f=(t-m)/20,x=o=='S'?x0+(x1-x0)*f:x1-(x1-x0)*f,y=o=='S'?yS:yA;
-  s+=`<rect x="${x-15}" y="${y-11}" width="30" height="22" rx="4" fill="${b>0?col:'var(--bg)'}" stroke="${col}" stroke-width="1.5"/><text x="${x}" y="${y+4}" font-size="12" font-weight="600" text-anchor="middle" fill="${b>0?'#fff':'var(--ink)'}">${b}</text>`}}
- svg.innerHTML=s;cnt.textContent=`${n}회 출발 · 운행 중 ${mv}대`}
-function roads(){road($('r0'),C,'var(--obs2)',$('cnt0'));road($('r1'),D.plans[opt],'var(--red)',$('cnt1'));$('clock').textContent=lab(t)}
+ $('def').textContent=M.find(m=>m[0]==opt)[3]}
+const LAT0=37.4706, LON0=126.9505, KX=88400, KY=111000;
+const P=(lat,lon)=>[(lon-LON0)*KX,(LAT0-lat)*KY];        // metres, x east, y south
+const ROUTE=[[37.48092,126.95240],[37.4795,126.9522],[37.4775,126.9515],[37.4750,126.9508],[37.4725,126.9499],[37.4700,126.9490],[37.4678,126.9484],[37.4662,126.9486],[37.4645,126.9493],[37.4628,126.9501],[37.4613,126.9509],[37.46005,126.95129]].map(a=>P(...a)); // station -> admin
+const seg=[];let L=0;for(let i=1;i<ROUTE.length;i++){const d=Math.hypot(ROUTE[i][0]-ROUTE[i-1][0],ROUTE[i][1]-ROUTE[i-1][1]);seg.push(d);L+=d}
+function along(f){let d=f*L;for(let i=0;i<seg.length;i++){if(d<=seg[i]||i==seg.length-1){const r=Math.min(1,d/seg[i]),a=ROUTE[i],b=ROUTE[i+1];return {x:a[0]+(b[0]-a[0])*r,y:a[1]+(b[1]-a[1])*r,ang:Math.atan2(b[1]-a[1],b[0]-a[0])}}d-=seg[i]}}
+const LM={st:P(37.48092,126.95240),ad:P(37.46005,126.95129),gu:P(37.4784,126.9516),gate:P(37.4664,126.9483)};
+const MOVE=12, CYCLE=20;
+function buses(trips,t){const byV={};for(const tr of trips)(byV[tr[0]]=byV[tr[0]]||[]).push(tr);const out=[];
+ for(const v in byV){const ts=byV[v];let cur=null;for(const tr of ts)if(tr[2]<=t)cur=tr;
+  if(!cur){out.push({park:ts[0][1],load:0});continue}
+  const [,o,m,b]=cur,dt=t-m;
+  if(dt<MOVE){const f=dt/MOVE;out.push({dir:o,f:o=='S'?f:1-f,load:b})}
+  else out.push({park:o=='S'?'A':'S',load:0,arr:dt<CYCLE})}
+ return out}
+// ---- projection helper for a map box ----
+function proj(box,pad,rot){// fit route bbox into box
+ const xs=ROUTE.map(p=>p[0]).concat([LM.st[0]-600,LM.st[0]+600,LM.ad[0]-600]),ys=ROUTE.map(p=>p[1]).concat([LM.st[1]-260,LM.ad[1]+220]);
+ const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+ const s=Math.min((box.w-2*pad)/(x1-x0),(box.h-2*pad)/(y1-y0));
+ const ox=box.x+(box.w-(x1-x0)*s)/2-x0*s,oy=box.y+(box.h-(y1-y0)*s)/2-y0*s;
+ return {s,f:(p)=>[ox+p[0]*s,oy+p[1]*s]}}
+const pts=(pr,arr)=>arr.map(p=>pr.f(p).map(v=>v.toFixed(1)).join(',')).join(' ');
+function offset(pt,ang,d){return [pt[0]-Math.sin(ang)*d,pt[1]+Math.cos(ang)*d]}
+let CID=0;function mapBase(pr,theme,box){// theme: dark|light
+ const c=theme=='dark'?{bg:'#0f1720',blk:'#16212c',road:'#2a3846',main:'#3a4b5c',green:'#12261c',campus:'#141f2a',txt:'#8fa0b0',line2:'#1f7a3d'}:{bg:'#f4f1ea',blk:'#ebe6dc',road:'#ffffff',main:'#ffffff',green:'#dbe8d3',campus:'#e9e4f0',txt:'#5d6670',line2:'#3a9b4a'};
+ const B=(lat,lon)=>pr.f(P(lat,lon));const id='clip'+(CID++);let s=`<defs><clipPath id="${id}"><rect x="${box.x}" y="${box.y}" width="${box.w}" height="${box.h}"/></clipPath></defs><g clip-path="url(#${id})"><rect x="${box.x}" y="${box.y}" width="${box.w}" height="${box.h}" fill="${c.bg}"/>`;
+ // green: 관악산 / campus hills
+ s+=`<polygon fill="${c.green}" points="${[[37.4640,126.925],[37.4655,126.9455],[37.4642,126.9478],[37.4590,126.9462],[37.4500,126.9420],[37.4500,126.925]].map(a=>B(...a).join(',')).join(' ')}"/>`;
+ s+=`<polygon fill="${c.green}" points="${[[37.4655,126.9555],[37.4690,126.9600],[37.4680,126.9800],[37.4500,126.9800],[37.4500,126.9545],[37.4600,126.9540]].map(a=>B(...a).join(',')).join(' ')}"/>`;
+ // campus
+ s+=`<polygon fill="${c.campus}" points="${[[37.4668,126.9470],[37.4660,126.9530],[37.4610,126.9548],[37.4575,126.9530],[37.4580,126.9480],[37.4620,126.9468]].map(a=>B(...a).join(',')).join(' ')}"/>`;
+ // urban blocks (texture)
+ for(let la=37.4690;la<37.4900;la+=0.0018)for(let lo=126.9250;lo<126.9800;lo+=0.0024){if(Math.abs(lo-126.9510)<0.0016||Math.abs(la+0.0008-37.4810)<0.0012)continue;const a=B(la+0.0015,lo+0.0003),b=B(la+0.0002,lo+0.0021);s+=`<rect x="${a[0]}" y="${a[1]}" width="${b[0]-a[0]}" height="${b[1]-a[1]}" rx="1.5" fill="${c.blk}"/>`}
+ // 남부순환로 + line 2
+ const a=B(37.4812,126.925),b=B(37.4806,126.980),rw=Math.max(6,pr.s*24);if(theme!='dark')s+=`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#d8d0c2" stroke-width="${rw+3}"/>`;s+=`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${c.main}" stroke-width="${rw}"/>`;
+ s+=`<line x1="${a[0]}" y1="${a[1]+Math.max(5,pr.s*22)}" x2="${b[0]}" y2="${b[1]+Math.max(5,pr.s*22)}" stroke="${c.line2}" stroke-width="2.5" stroke-dasharray="7 4"/>`;
+ // 관악로 extended + campus road
+ const ext=[P(37.4900,126.9535)].concat(ROUTE);if(theme!='dark')s+=`<polyline fill="none" stroke="#d8d0c2" stroke-width="${Math.max(5,pr.s*20)+3}" stroke-linejoin="round" points="${pts(pr,ext)}"/>`;s+=`<polyline fill="none" stroke="${c.main}" stroke-width="${Math.max(5,pr.s*20)}" stroke-linejoin="round" points="${pts(pr,ext)}"/>`;
+ const t1=(x,y,txt,anchor='start',size=11,w=400)=>`<text x="${x}" y="${y}" font-size="${size}" fill="${c.txt}" text-anchor="${anchor}" font-weight="${w}">${txt}</text>`;
+ const n=B(37.4818,126.9405);s+=t1(n[0],n[1],'남부순환로');const l2=B(37.4800,126.9405);s+=`<text x="${l2[0]}" y="${l2[1]+Math.max(5,pr.s*22)+4}" font-size="11" fill="${c.line2}">지하철 2호선</text>`;
+ const g=pr.f(P(37.4740,126.9512));s+=t1(g[0]+12,g[1],'관악로');
+ const cp=B(37.4620,126.9535);s+=t1(cp[0],cp[1],'서울대학교','middle',12,600);
+ const gu=pr.f(LM.gu),ga=pr.f(LM.gate);s+=`<circle cx="${gu[0]}" cy="${gu[1]}" r="3" fill="${c.txt}"/>`+t1(gu[0]-8,gu[1]+4,'관악구청','end');s+=`<circle cx="${ga[0]}" cy="${ga[1]}" r="3" fill="${c.txt}"/>`+t1(ga[0]-8,ga[1]+4,'서울대 정문','end');
+ return s+'</g>'}
+function busIcon(p,ang,load,col){const deg=ang*180/Math.PI;const empty=load==0;
+ return `<g transform="translate(${p[0].toFixed(1)},${p[1].toFixed(1)}) rotate(${deg.toFixed(1)})"><rect x="-13" y="-6.5" width="26" height="13" rx="3.5" fill="${empty?'#fff':col}" stroke="${col}" stroke-width="1.6"/><rect x="8" y="-5" width="3" height="10" rx="1" fill="${empty?col:'#fff'}" opacity=".7"/></g><text x="${p[0]}" y="${p[1]-11}" font-size="10.5" font-weight="700" text-anchor="middle" fill="${col}" paint-order="stroke" stroke="#f4f1ea" stroke-width="3">${load}</text>`}
+
+function drawMap(){const st=$('stage'),sv=$('sv'),W=st.clientWidth;if(!W)return;const narrow=W<640,H=narrow?Math.max(820,W*2.2):Math.max(520,W*0.62);st.style.height=H+'px';sv.setAttribute('viewBox',`0 0 ${W} ${H}`);
+ let s='';const i3=Math.min(280,Math.floor(t/3));
+ const sides=[[C,'#59636c','현행 · '+fx.Current.runs+'회'],[D.plans[opt],'#d0100a',nm(opt)+' · '+fx[opt].runs+'회']];
+ sides.forEach(([Pl,col,name],i)=>{const box=narrow?{x:0,y:i*H/2+44,w:W,h:H/2-44}:{x:i*W/2,y:44,w:W/2,h:H-44},top=narrow?i*H/2:0,pr=proj(box,24);
+  s+=mapBase(pr,'light',box);
+  s+=`<polyline fill="none" stroke="${col}" stroke-opacity=".35" stroke-width="6" stroke-linejoin="round" points="${pts(pr,ROUTE)}"/>`;
+  const qq={S:Math.round(Pl.q.S[i3]),A:Math.round(Pl.q.A[i3])},stp=pr.f(LM.st),ad=pr.f(LM.ad);
+  const pin=(p,name_,n)=>`<circle cx="${p[0]}" cy="${p[1]}" r="7" fill="#fff" stroke="${col}" stroke-width="3"/><g transform="translate(${p[0]+12},${p[1]-4})"><rect x="0" y="-16" width="${66+String(n).length*7}" height="34" rx="6" fill="#fff" stroke="${col}"/><text x="8" y="-3" font-size="11" fill="#5d6670">${name_}</text><text x="8" y="12" font-size="13" font-weight="700" fill="${col}">대기 ${n}명</text></g>`;
+  s+=pin(stp,'서울대입구역',qq.S)+pin(ad,'행정관',qq.A);
+  const bs=buses(Pl.trips,t);
+  for(const b of bs){if(b.park)continue;const a=along(b.f),ang=b.dir=='S'?a.ang:a.ang+Math.PI,p=offset(pr.f([a.x,a.y]),a.ang,b.dir=='S'?8:-8);s+=busIcon(p,ang,b.load,col)}
+  const n=Pl.trips.filter(x=>x[2]<=t).length,run=bs.filter(b=>!b.park).length;
+  s+=`<text x="${box.x+16}" y="${box.y+box.h-14}" font-size="12" fill="#5d6670">${n}회 출발 · 정차 중: 역 ${bs.filter(b=>b.park=='S').length}대, 행정관 ${bs.filter(b=>b.park=='A').length}대</text>`;
+  s+=`<rect x="${box.x}" y="${top}" width="${box.w}" height="44" fill="${col}"/><text x="${box.x+16}" y="${top+28}" font-size="16" font-weight="700" fill="#fff">${name}</text><text x="${box.x+box.w-16}" y="${top+28}" font-size="14" fill="#fff" text-anchor="end">운행 중 ${run}대</text>`});
+ s+=narrow?`<line x1="0" x2="${W}" y1="${H/2}" y2="${H/2}" stroke="#121212" stroke-width="2"/>`:`<line x1="${W/2}" x2="${W/2}" y1="0" y2="${H}" stroke="#121212" stroke-width="2"/>`;
+ sv.innerHTML=s;$('clock').textContent=lab(t)}
+function roads(){drawMap()}
 function risk(){const svg=$('rs'),W=svg.clientWidth,H=svg.clientHeight;if(!W)return;const ml=44,mr=Math.min(110,W*.2),mt=14,mb=34,iw=W-ml-mr,ih=H-mt-mb,x=v=>ml+v/40*iw,y=v=>mt+ih-v*ih;let s='';
  for(const v of [0,.25,.5,.75,1])s+=`<line x1="${ml}" x2="${W-mr}" y1="${y(v)}" y2="${y(v)}" stroke="var(--rule)"/><text x="${ml-6}" y="${y(v)+4}" font-size="12" text-anchor="end" fill="var(--mute)">${v*100}%</text>`;
  for(const v of G)s+=`<text x="${x(v)}" y="${H-12}" font-size="12" text-anchor="middle" fill="var(--mute)">${v?'+'+v+'%':'기준'}</text>`;
